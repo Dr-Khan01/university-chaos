@@ -7,6 +7,8 @@ let db=fs.existsSync(STORE)?JSON.parse(fs.readFileSync(STORE)):seed();
 const save=()=>fs.writeFileSync(STORE,JSON.stringify(db,null,2));
 const sessions=new Map();
 const hash=p=>crypto.scryptSync(p,'university-chaos-salt',64).toString('hex');
+db.users.forEach(u=>{if(u.password){u.passwordHash=hash(u.password);delete u.password;}});
+const fails=new Map();
 const token=()=>crypto.randomBytes(32).toString('hex');
 const safe=u=>({name:u.name,rollNumber:u.rollNumber,email:u.email,role:u.role,semester:u.semester,department:u.department,program:u.program,feeDefaulter:u.feeDefaulter});
 const send=(res,status,obj)=>{res.writeHead(status,{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type,Authorization','Access-Control-Allow-Methods':'GET,POST,PATCH,DELETE,OPTIONS'});res.end(JSON.stringify(obj));};
@@ -20,7 +22,10 @@ const server=http.createServer(async(req,res)=>{
    if(p==='/api/health')return send(res,200,{ok:true,service:'University Chaos API'});
    if(p==='/api/auth/login'&&req.method==='POST'){
     const u=db.users.find(x=>x.rollNumber.toLowerCase()===String(b.rollNumber||'').toLowerCase()||x.email===b.rollNumber);
-    if(!u||hash(b.password||'')!==hash(u.password))return send(res,401,{error:'Invalid roll number or password.'});
+    const key=String(b.rollNumber||'').toLowerCase(),now=Date.now(),f=(fails.get(key)||[]).filter(t=>now-t<60000);
+    if(f.length>=5)return send(res,429,{error:'Too many failed attempts. Try again in a minute.'});
+    if(!u||hash(b.password||'')!==u.passwordHash){fails.set(key,[...f,now]);return send(res,401,{error:'Invalid roll number or password.'});}
+    fails.delete(key);
     const t=token();sessions.set(t,u);return send(res,200,{token:t,user:safe(u)});
    }
    if(p==='/api/auth/me')return user?send(res,200,{user:safe(user)}):send(res,401,{error:'Please sign in.'});
@@ -45,10 +50,12 @@ const server=http.createServer(async(req,res)=>{
     const current=credits+c.creditHours;if(current>18)return send(res,409,{error:'Credit-hour limit exceeded (18 maximum).'});
     const status=c.enrolledCount<c.totalSeats?'registered':'waitlisted';
     if(status==='registered')c.enrolledCount++;
+    db.registrations=db.registrations.filter(r=>!(r.rollNumber===user.rollNumber&&r.courseCode===c.code&&r.status==='dropped'));
     db.registrations.push({rollNumber:user.rollNumber,courseCode:c.code,status,createdAt:new Date().toISOString()});save();
     return send(res,201,{message:status==='registered'?'Course registered successfully.':'Course is full. You have been added to the waitlist.',status});
    }
    if(p.startsWith('/api/registrations/')&&req.method==='DELETE'){
+    if(!db.windows.find(x=>x.semester===user.semester)?.isOpen)return send(res,409,{error:'Registration window is closed.'});
     const code=decodeURIComponent(p.split('/').pop()),r=db.registrations.find(x=>x.rollNumber===user.rollNumber&&x.courseCode===code&&x.status==='registered');
     if(!r)return send(res,404,{error:'Active registration not found.'});
     r.status='dropped';const c=db.courses.find(x=>x.code===code);if(c)c.enrolledCount=Math.max(0,c.enrolledCount-1);
@@ -74,7 +81,7 @@ const server=http.createServer(async(req,res)=>{
    if(p==='/api/admin/window'&&req.method==='PATCH'){const w=db.windows.find(x=>x.semester===Number(b.semester));if(!w)return send(res,404,{error:'Semester window not found.'});w.isOpen=!!b.isOpen;save();return send(res,200,w);}
    if(p==='/api/admin/exams')return send(res,200,db.exams);
    if(p==='/api/admin/datesheet/publish'&&req.method==='PATCH'){
-    const clashes=[];for(let i=0;i<db.exams.length;i++)for(let j=i+1;j<db.exams.length;j++){let a=db.exams[i],c=db.exams[j];if(a.date!==c.date)continue;let a0=a.startTime,a1=mins(a.startTime)+a.durationMinutes,c0=c.startTime,c1=mins(c.startTime)+c.durationMinutes;if(a0<c1&&c0<a1&&(a.room===c.room||a.semester===c.semester))clashes.push([a.courseCode,c.courseCode]);}
+    const clashes=[];for(let i=0;i<db.exams.length;i++)for(let j=i+1;j<db.exams.length;j++){let a=db.exams[i],c=db.exams[j];if(a.date!==c.date)continue;let a0=mins(a.startTime),a1=mins(a.startTime)+a.durationMinutes,c0=mins(c.startTime),c1=mins(c.startTime)+c.durationMinutes;if(a0<c1&&c0<a1&&(a.room===c.room||a.semester===c.semester))clashes.push([a.courseCode,c.courseCode]);}
     if(clashes.length)return send(res,409,{error:'Date sheet has clashes. Resolve them before publishing.',clashes});db.exams.forEach(e=>e.isDateSheetPublished=true);save();return send(res,200,{message:'Date sheet published.'});
    }
    if(p==='/api/admin/registrations')return send(res,200,db.registrations);
