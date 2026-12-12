@@ -6,3 +6,6 @@ textarea{border:1px solid #d8ded5;border-radius:9px;padding:10px;font:12px monos
 button:disabled{opacity:.4}
 @media(max-width:620px){.nav{overflow-x:auto}.nav button{flex:0 0 64px}}
 @media print{.sidebar,.topbar,.action{display:none}.shell{display:block}.card{animation:none;box-shadow:none}}
+.sidebar{overflow-y:auto}
+.nav button{padding-top:9px;padding-bottom:9px}
+@media(min-width:621px) and (max-width:900px){.logout{display:block;font-size:10px}}
