@@ -34,32 +34,25 @@ python3 -m http.server 5173 --directory frontend
 All data is synthetic competition data. Do not use real CNICs, phone numbers, payment details or production credentials.
 
 ## Implemented flows
-- Login with role-aware protected routes and API checks; student sessions cannot access `/api/admin/*`.
-- Student dashboard, current fee challan, simulated payment and one-time verification code.
-- Public challan verification (number + code).
-- Course registration checks fee paid, semester window, duplicate selection, course capacity and 18-credit maximum.
-- Full courses accept waitlist registrations; dropping a course promotes the first waitlisted student.
-- Student courses, published personalized date sheet and published result history.
-- Admin dashboard, challan rejection, registration window controls, course view, exam schedule and clash-checked date-sheet publication.
-- Admin registration report and CSV export.
-- Synthetic data imported from the supplied UniversityChaos_Dataset.
+- JWT login (HS256), hashed passwords, role-protected API routes and pages.
+- Fee challan, simulated payment, unique verification code, public verification page.
+- Registration with fee, window, duplicate, seat and 18-credit checks; waitlist with automatic promotion; drop and leave waitlist.
+- Date sheet: add and edit entries, clash detection, publish, "Revised" flag with notifications, fee-blocked notice, print view.
+- Online MCQ exams: server-side timer, saved answers, auto-submit, late submissions rejected, auto-grading, answers never sent to the browser.
+- Results: publish per course, correct marks, semester GPA and CGPA weighted by credit hours, average/highest/lowest, CSV export.
+- Admin: statistics, add courses and change seats, registration windows, student search, challan management, CSV reports.
 
 ## Registration concurrency
-The API performs the capacity check and update synchronously in a single Node.js event loop; the check-and-insert operation has no asynchronous gap. For a multi-process production deployment, move this operation into a database transaction or conditional atomic update and enforce a unique `(student, course)` constraint.
+Node.js runs the seat check and the seat update in one step with no `await` between them, so two requests cannot take the same seat. This holds for a single server process.
 
-To demonstrate the required 50 concurrent requests:
-1. Run `npm run seed` to reset all demo data, including `LOAD501` (five seats).
-2. Start the API.
-3. Run `npm run loadtest`.
-4. Expected output: `Successful registrations: 5`.
+Load test: `npm run seed`, `npm start`, then in a second terminal `npm run loadtest`. Expected: `Successful registrations: 5`. Run seed again (and restart) before repeating it.
 
 ## Load-handling techniques
-- Seeded staggered registration slots surfaced on the student dashboard.
-- Lightweight JSON responses.
-- Server-side role checks and eligibility validation.
-- In-memory session tokens and synchronous single-process seat allocation.
-- Search/filter in challan administration; CSV report export.
-- Loading/error feedback and responsive UI.
+- Staggered registration slots by roll number (admin can enforce them per semester).
+- Pagination and filtering for students, challans and registrations.
+- In-memory indexes on roll number and challan number.
+- Rate limiting on login and registration.
+- Loading states with retry.
 
 ## Grading scale from supplied dataset
 | Grade | Grade points | Minimum marks |
@@ -94,8 +87,11 @@ Use branches `feature/backend`, `feature/student-ui`, and `feature/admin-qa`. Me
 Each member should push their own branch at least once per hour; one integrator merges tested work into `main`. Avoid all three editing the same files simultaneously.
 
 ## Known limitations / next improvements
-This is a working competition prototype, not a production deployment. The JSON store is suitable for a local single-process demonstration only. For production, use PostgreSQL transactions, persistent hashed passwords, secure HTTP-only cookie sessions, CSRF protection, rate limiting, audit logs, server-side online-exam attempt persistence, countdown auto-submit and answer-key isolation. The current online-exam page lists seeded exams but does not yet implement the complete timed attempt lifecycle. Date-sheet clash detection is implemented for room and same-semester overlaps; the seed's demo clash notes should be reviewed by judges. Course management currently displays the seeded catalogue; add/edit course forms are a remaining extension.
-
+- Data is kept in a JSON file and resets on redeploy; next step is PostgreSQL with transactions.
+- Seat safety depends on running one server process.
+- Password hashing uses one shared salt; the seed data files hold the demo passwords.
+- No separate teacher screens; the admin manages exams and marks.
+- Set `JWT_SECRET` in production, otherwise users are signed out when the server restarts.
 
 ## Cloud deployment
 For a quick public demo, deploy the `backend/` directory as a Render Web Service and `frontend/` as a Vercel static project. Follow `VERCEL_DEPLOYMENT.md`. The backend JSON store is temporary on free cloud instances; use a managed database for persistent production data.
