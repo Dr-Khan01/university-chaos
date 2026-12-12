@@ -1,0 +1,47 @@
+[
+  {
+    "minMarks": 85,
+    "grade": "A",
+    "gradePoints": 4.0
+  },
+  {
+    "minMarks": 80,
+    "grade": "A-",
+    "gradePoints": 3.67
+  },
+  {
+    "minMarks": 75,
+    "grade": "B+",
+    "gradePoints": 3.33
+  },
+  {
+    "minMarks": 70,
+    "grade": "B",
+    "gradePoints": 3.0
+  },
+  {
+    "minMarks": 65,
+    "grade": "B-",
+    "gradePoints": 2.67
+  },
+  {
+    "minMarks": 60,
+    "grade": "C+",
+    "gradePoints": 2.33
+  },
+  {
+    "minMarks": 55,
+    "grade": "C",
+    "gradePoints": 2.0
+  },
+  {
+    "minMarks": 50,
+    "grade": "D",
+    "gradePoints": 1.0
+  },
+  {
+    "minMarks": 0,
+    "grade": "F",
+    "gradePoints": 0.0
+  }
+]
