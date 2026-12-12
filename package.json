@@ -1,0 +1,11 @@
+{
+  "name": "university-chaos-portal",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node backend/server.js",
+    "frontend": "python3 -m http.server 5173 --directory frontend",
+    "seed": "node backend/seed.js",
+    "loadtest": "node backend/load-test.js"
+  }
+}
